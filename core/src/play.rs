@@ -141,6 +141,20 @@ pub fn setup_prefix(engine: &Engine) -> Result<(), String> {
     if prefix_ready() { Ok(()) } else { Err(format!("{} did not create a prefix at {}. Run it from Terminal to see why.", engine.name, dir.display())) }
 }
 
+/// Sets wined3d to its Vulkan renderer (MoltenVK). With the default OpenGL renderer the
+/// 32-bit client crashes at startup on macOS (access violation, "ERROR #132"), and its own
+/// `-opengl` flag fails with "unable to start up 3D acceleration". Safe to repeat.
+#[cfg(not(windows))]
+fn set_renderer(engine: &Engine) -> Result<(), String> {
+    let out = wine_command(engine)
+        .args(["reg", "add", r"HKCU\Software\Wine\Direct3D", "/v", "renderer", "/t", "REG_SZ", "/d", "vulkan", "/f"])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .map_err(|e| format!("Could not start {}: {e}", engine.name))?;
+    if out.success() { Ok(()) } else { Err(format!("{} could not set its graphics renderer. Run it from Terminal to see why.", engine.name)) }
+}
+
 pub fn launch(wow_path: &str, realm_address: &str) -> Result<(), String> {
     let exe = PathBuf::from(wow_path);
     if !is_valid_wow_exe(&exe) {
@@ -159,6 +173,7 @@ pub fn launch(wow_path: &str, realm_address: &str) -> Result<(), String> {
         if !prefix_ready() {
             setup_prefix(&engine)?;
         }
+        set_renderer(&engine)?;
         let mut c = wine_command(&engine);
         c.arg(exe.file_name().unwrap());
         c
