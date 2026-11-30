@@ -148,11 +148,19 @@ pub fn setup_prefix(engine: &Engine) -> Result<(), String> {
 fn set_renderer(engine: &Engine) -> Result<(), String> {
     let out = wine_command(engine)
         .args(["reg", "add", r"HKCU\Software\Wine\Direct3D", "/v", "renderer", "/t", "REG_SZ", "/d", "vulkan", "/f"])
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .status()
+        .output()
         .map_err(|e| format!("Could not start {}: {e}", engine.name))?;
-    if out.success() { Ok(()) } else { Err(format!("{} could not set its graphics renderer. Run it from Terminal to see why.", engine.name)) }
+    if out.status.success() {
+        return Ok(());
+    }
+    let detail = String::from_utf8_lossy(&out.stderr);
+    let detail = detail.trim();
+    Err(format!(
+        "{} could not set its graphics renderer in {}. {}",
+        engine.name,
+        prefix_dir().display(),
+        if detail.is_empty() { "It gave no error message." } else { detail }
+    ))
 }
 
 pub fn launch(wow_path: &str, realm_address: &str) -> Result<(), String> {
