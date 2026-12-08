@@ -109,6 +109,12 @@ fn wine_command(engine: &Engine) -> Command {
     c
 }
 
+/// Quotes a path for a POSIX shell, so a command shown to the user can be pasted as is.
+#[cfg(not(windows))]
+fn shell_quote(path: &Path) -> String {
+    format!("'{}'", path.display().to_string().replace('\'', r"'\''"))
+}
+
 /// Creates the prefix with `wineboot`. The first run takes 20 to 60 seconds.
 #[cfg(not(windows))]
 pub fn setup_prefix(engine: &Engine) -> Result<(), String> {
@@ -144,11 +150,11 @@ pub fn setup_prefix(engine: &Engine) -> Result<(), String> {
     // Remove a half-written prefix so the next launch runs setup again.
     let _ = fs::remove_dir_all(&dir);
     Err(format!(
-        "{} exited with {exit} and did not create a complete prefix at {}. Run `WINEPREFIX=\"{}\" \"{}\" wineboot --init` in Terminal to see why.",
+        "{} exited with {exit} and did not create a complete prefix at {}. Run `WINEPREFIX={} {} wineboot --init` in Terminal to see why.",
         engine.name,
         dir.display(),
-        dir.display(),
-        engine.bin.display()
+        shell_quote(&dir),
+        shell_quote(&engine.bin)
     ))
 }
 
@@ -226,6 +232,14 @@ mod tests {
         assert!(!is_valid_wow_exe(&bad));
         assert!(!is_valid_wow_exe(dir.path()));
         assert!(!is_valid_wow_exe(&dir.path().join("missing.exe")));
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn quotes_paths_for_the_shell() {
+        let path = Path::new("/Apps/Wrath $Edition's.app/wine64");
+        let out = Command::new("sh").arg("-c").arg(format!("printf %s {}", shell_quote(path))).output().unwrap();
+        assert_eq!(String::from_utf8_lossy(&out.stdout), path.to_str().unwrap());
     }
 
     #[cfg(not(windows))]
