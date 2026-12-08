@@ -45,7 +45,8 @@ final class LauncherModel {
     @ObservationIgnored private let launcher = Launcher()
 
     var version: String { currentVersion() }
-    var canPlay: Bool { busy == nil && !wowPath.isEmpty && !realm.trimmingCharacters(in: .whitespaces).isEmpty && wine.engine != nil }
+    /// Does not require a detected Wine: the core looks again on each launch, so Play works after Wine is installed while the app is open.
+    var canPlay: Bool { busy == nil && !wowPath.isEmpty && !realm.trimmingCharacters(in: .whitespaces).isEmpty }
 
     func start() {
         let s = loadSettings()

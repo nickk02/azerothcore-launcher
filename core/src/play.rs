@@ -60,7 +60,7 @@ fn pick_engine(candidates: Vec<Engine>, exists: impl Fn(&Path) -> bool) -> Optio
     candidates.into_iter().find(|e| exists(&e.bin))
 }
 
-/// Looks for an installed Wine, CrossOver or a wrapper that carries its own Wine.
+/// Looks for an installed Wine or a wrapper that carries its own Wine. CrossOver is never picked.
 #[cfg(not(windows))]
 pub fn find_wine() -> Option<Engine> {
     let home = dirs::home_dir().unwrap_or_default();
@@ -122,9 +122,9 @@ pub fn setup_prefix(engine: &Engine) -> Result<(), String> {
         .spawn()
         .map_err(|e| format!("Could not start {}: {e}", engine.name))?;
     let start = Instant::now();
-    loop {
+    let exit = loop {
         match child.try_wait() {
-            Ok(Some(_)) => break,
+            Ok(Some(status)) => break status,
             Ok(None) if start.elapsed() > Duration::from_secs(180) => {
                 let _ = child.kill();
                 return Err("Wine took longer than 3 minutes to set up its prefix. Quit Wine and try again.".into());
@@ -132,13 +132,24 @@ pub fn setup_prefix(engine: &Engine) -> Result<(), String> {
             Ok(None) => std::thread::sleep(Duration::from_millis(250)),
             Err(e) => return Err(format!("Wine setup failed: {e}")),
         }
-    }
+    };
     // wineboot can exit before wineserver has written the registry, so wait for it.
     let wait = Instant::now();
     while !prefix_ready() && wait.elapsed() < Duration::from_secs(60) {
         std::thread::sleep(Duration::from_millis(250));
     }
-    if prefix_ready() { Ok(()) } else { Err(format!("{} did not create a prefix at {}. Run it from Terminal to see why.", engine.name, dir.display())) }
+    if prefix_ready() {
+        return Ok(());
+    }
+    // Remove a half-written prefix so the next launch runs setup again.
+    let _ = fs::remove_dir_all(&dir);
+    Err(format!(
+        "{} exited with {exit} and did not create a complete prefix at {}. Run `WINEPREFIX=\"{}\" \"{}\" wineboot --init` in Terminal to see why.",
+        engine.name,
+        dir.display(),
+        dir.display(),
+        engine.bin.display()
+    ))
 }
 
 /// Sets wined3d to its Vulkan renderer (MoltenVK). With the default OpenGL renderer the
