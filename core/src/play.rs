@@ -237,9 +237,10 @@ mod tests {
     #[cfg(not(windows))]
     #[test]
     fn quotes_paths_for_the_shell() {
+        // No shell is spawned here: a child process can briefly hold another test's
+        // listener open and make the realm reachability test fail.
         let path = Path::new("/Apps/Wrath $Edition's.app/wine64");
-        let out = Command::new("sh").arg("-c").arg(format!("printf %s {}", shell_quote(path))).output().unwrap();
-        assert_eq!(String::from_utf8_lossy(&out.stdout), path.to_str().unwrap());
+        assert_eq!(shell_quote(path), r"'/Apps/Wrath $Edition'\''s.app/wine64'");
     }
 
     #[cfg(not(windows))]
