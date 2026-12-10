@@ -60,7 +60,7 @@ fn pick_engine(candidates: Vec<Engine>, exists: impl Fn(&Path) -> bool) -> Optio
     candidates.into_iter().find(|e| exists(&e.bin))
 }
 
-/// Looks for an installed Wine, CrossOver or a wrapper that carries its own Wine.
+/// Looks for an installed Wine or a wrapper that carries its own Wine. CrossOver is never picked.
 #[cfg(not(windows))]
 pub fn find_wine() -> Option<Engine> {
     let home = dirs::home_dir().unwrap_or_default();
@@ -109,6 +109,12 @@ fn wine_command(engine: &Engine) -> Command {
     c
 }
 
+/// Quotes a path for a POSIX shell, so a command shown to the user can be pasted as is.
+#[cfg(not(windows))]
+fn shell_quote(path: &Path) -> String {
+    format!("'{}'", path.display().to_string().replace('\'', r"'\''"))
+}
+
 /// Creates the prefix with `wineboot`. The first run takes 20 to 60 seconds.
 #[cfg(not(windows))]
 pub fn setup_prefix(engine: &Engine) -> Result<(), String> {
@@ -122,9 +128,9 @@ pub fn setup_prefix(engine: &Engine) -> Result<(), String> {
         .spawn()
         .map_err(|e| format!("Could not start {}: {e}", engine.name))?;
     let start = Instant::now();
-    loop {
+    let exit = loop {
         match child.try_wait() {
-            Ok(Some(_)) => break,
+            Ok(Some(status)) => break status,
             Ok(None) if start.elapsed() > Duration::from_secs(180) => {
                 let _ = child.kill();
                 return Err("Wine took longer than 3 minutes to set up its prefix. Quit Wine and try again.".into());
@@ -132,13 +138,24 @@ pub fn setup_prefix(engine: &Engine) -> Result<(), String> {
             Ok(None) => std::thread::sleep(Duration::from_millis(250)),
             Err(e) => return Err(format!("Wine setup failed: {e}")),
         }
-    }
+    };
     // wineboot can exit before wineserver has written the registry, so wait for it.
     let wait = Instant::now();
     while !prefix_ready() && wait.elapsed() < Duration::from_secs(60) {
         std::thread::sleep(Duration::from_millis(250));
     }
-    if prefix_ready() { Ok(()) } else { Err(format!("{} did not create a prefix at {}. Run it from Terminal to see why.", engine.name, dir.display())) }
+    if prefix_ready() {
+        return Ok(());
+    }
+    // Remove a half-written prefix so the next launch runs setup again.
+    let _ = fs::remove_dir_all(&dir);
+    Err(format!(
+        "{} exited with {exit} and did not create a complete prefix at {}. Run `WINEPREFIX={} {} wineboot --init` in Terminal to see why.",
+        engine.name,
+        dir.display(),
+        shell_quote(&dir),
+        shell_quote(&engine.bin)
+    ))
 }
 
 /// Sets wined3d to its Vulkan renderer (MoltenVK). With the default OpenGL renderer the
@@ -215,6 +232,15 @@ mod tests {
         assert!(!is_valid_wow_exe(&bad));
         assert!(!is_valid_wow_exe(dir.path()));
         assert!(!is_valid_wow_exe(&dir.path().join("missing.exe")));
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn quotes_paths_for_the_shell() {
+        // No shell is spawned here: a child process can briefly hold another test's
+        // listener open and make the realm reachability test fail.
+        let path = Path::new("/Apps/Wrath $Edition's.app/wine64");
+        assert_eq!(shell_quote(path), r"'/Apps/Wrath $Edition'\''s.app/wine64'");
     }
 
     #[cfg(not(windows))]
