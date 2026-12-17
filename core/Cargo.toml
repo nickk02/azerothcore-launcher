@@ -19,7 +19,7 @@ path = "src/bin/uniffi-bindgen.rs"
 required-features = ["cli"]
 
 [dependencies]
-uniffi = "0.32"
+uniffi = "0.33"
 ureq = "3"
 gateway = { package = "azerothcore-gateway", path = "../gateway" }
 tokio = { version = "1", features = ["rt-multi-thread", "net", "time", "io-util"] }
@@ -34,7 +34,7 @@ dirs = "7"
 keyring = { version = "3", default-features = false, features = ["apple-native", "windows-native"] }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_UI_Input_KeyboardAndMouse"] }
+windows-sys = { version = "0.101", features = ["Win32_UI_Input_KeyboardAndMouse"] }
 
 [dev-dependencies]
 tempfile = "3"
