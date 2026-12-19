@@ -32,19 +32,24 @@ pub struct Engine {
 }
 
 #[cfg(not(windows))]
-pub const NO_WINE_MESSAGE: &str = "Wine was not found. Install it with: brew tap gcenx/wine && brew install --cask gcenx/wine/wine-stable. Whisky and Sikarugir also work. Then click Play again.";
+pub const NO_WINE_MESSAGE: &str = "Crosswire was not found. Get it at casitasoftware.com/crosswire, open it once, then click Play again.";
 
 /// Known Wine locations, best first. CrossOver is left out: its `wine` script wants a
 /// CrossOver bottle and ignores the launcher's own prefix.
 #[cfg(not(windows))]
 fn engine_candidates(home: &Path) -> Vec<Engine> {
     let app = |name: &'static str, rel: &str| Engine { name, bin: PathBuf::from(rel) };
-    let mut v = vec![
+    // Crosswire first: an engine it downloaded or updated wins over the bundled one.
+    let mut v = vec![Engine { name: "Crosswire", bin: home.join("Library/Application Support/app.Crosswire.Crosswire/Engine/bin/Crosswire64") }];
+    for dir in ["/Applications", &home.join("Applications").display().to_string()] {
+        v.push(Engine { name: "Crosswire", bin: PathBuf::from(format!("{dir}/Crosswire.app/Contents/Resources/Engine/bin/Crosswire64")) });
+    }
+    v.extend([
         app("Wine (Homebrew)", "/opt/homebrew/bin/wine"),
         app("Wine (Homebrew)", "/opt/homebrew/bin/wine64"),
         app("Wine (Homebrew)", "/usr/local/bin/wine"),
         app("Wine (Homebrew)", "/usr/local/bin/wine64"),
-    ];
+    ]);
     for dir in ["/Applications", &home.join("Applications").display().to_string()] {
         for bundle in ["Wine Stable", "Wine Staging", "Wine Devel"] {
             v.push(Engine { name: "Wine (app)", bin: PathBuf::from(format!("{dir}/{bundle}.app/Contents/Resources/wine/bin/wine")) });

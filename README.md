@@ -34,17 +34,14 @@ Applications. The app is not notarized, so on first launch right-click it and
 choose **Open**. It needs macOS 14 or later and runs on Apple silicon and Intel.
 
 The 3.3.5a client is a Windows program, so the Mac app starts it through Wine.
-Install one of these first:
+Install [Crosswire](https://casitasoftware.com/crosswire/) and open it once. It needs macOS 14 on Apple silicon.
+
+On other Macs, a Gcenx Wine also works:
 
 ```
 brew tap gcenx/wine
 brew install --cask gcenx/wine/wine-stable
 ```
-
-Whisky and Sikarugir also work. The app finds the one you have installed.
-CrossOver is not supported yet, because its `wine` command needs a CrossOver
-bottle and cannot use the launcher's own prefix. The `wine-stable` cask in the main Homebrew repository is disabled,
-and Homebrew no longer accepts `--no-quarantine`, so use the Gcenx cask above.
 
 Click **Browse** and pick `Wow.exe`. On the first Play the app creates its own
 Wine prefix in `~/Library/Application Support/AzerothCore/prefix` (about a
