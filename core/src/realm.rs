@@ -2,6 +2,14 @@ use std::net::{TcpStream, ToSocketAddrs};
 use std::time::Duration;
 
 pub const DEFAULT_PORT: u16 = 3724;
+/// ChromieCraft's login server, as published on chromiecraft.com.
+pub const CHROMIECRAFT: &str = "logon.chromiecraft.com";
+/// Where "my own server" starts: a server running on this computer.
+pub const LOCAL_SERVER: &str = "127.0.0.1";
+
+pub fn is_chromiecraft(address: &str) -> bool {
+    parse(address.trim()).0.eq_ignore_ascii_case(CHROMIECRAFT)
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Reachability {
@@ -52,6 +60,14 @@ mod tests {
         assert_eq!(parse("192.168.1.100:8085").1, 8085);
         assert_eq!(parse("host:abc").1, 3724);
         assert_eq!(parse("host:").1, 3724);
+    }
+
+    #[test]
+    fn recognises_chromiecraft() {
+        assert!(is_chromiecraft(" Logon.ChromieCraft.com:3724 "));
+        assert!(!is_chromiecraft("127.0.0.1"));
+        assert!(!is_chromiecraft("logon.chromiecraft.com.example.net"));
+        assert!(!is_chromiecraft(""));
     }
 
     #[test]

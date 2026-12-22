@@ -21,16 +21,17 @@ enum Status {
     }
 }
 
-/// The project's own realm, offered as a preset in the realm menu.
-let presetRealm = "wss://play.azerothcore.net"
-
 @MainActor
 @Observable
 final class LauncherModel {
     var wowPath = ""
+    /// The server to play on. Empty until the player picks one on first run.
     var realm = ""
-    /// True when the realm menu is on "Custom" and the address is typed by hand.
-    var customRealm = false
+    /// The player's own server, kept while they are on ChromieCraft.
+    var ownAddress = ""
+    var useChromieCraft = false
+    /// False until the player answers the first-run question.
+    var chosen = false
     var account = ""
     var password = ""
     var remember = false
@@ -52,23 +53,31 @@ final class LauncherModel {
         let s = loadSettings()
         wowPath = s.wowPath
         let saved = s.realmAddress.trimmingCharacters(in: .whitespaces)
-        customRealm = !saved.isEmpty && saved != presetRealm
-        realm = saved.isEmpty ? presetRealm : s.realmAddress
+        chosen = !saved.isEmpty
+        useChromieCraft = saved.lowercased().hasPrefix(chromiecraftAddress())
+        realm = s.realmAddress
+        ownAddress = !saved.isEmpty && !useChromieCraft ? saved : (s.ownAddress.isEmpty ? localServerAddress() : s.ownAddress)
         remember = s.rememberLogin
         // Only the account name is filled in. The password never goes into a visible control.
-        if remember, let login = savedLogin() { account = login.account }
+        if remember, chosen, let login = savedLogin(realmAddress: realm) { account = login.account }
         if let icon = Art.image("icon", maxPixel: 512) { NSApplication.shared.applicationIconImage = icon }
         refreshWine()
         Task { await checkForUpdate(manual: false) }
     }
 
-    /// Called when the realm menu changes. Matches the Windows launcher: switching to Custom clears the preset, switching back restores it.
-    func realmMenuChanged() {
-        if customRealm {
-            if realm == presetRealm { realm = "" }
-        } else {
-            realm = presetRealm
-        }
+    /// Switches between ChromieCraft and the player's own server, with that server's saved login.
+    func chooseServer(chromiecraft: Bool) {
+        useChromieCraft = chromiecraft
+        realm = chromiecraft ? chromiecraftAddress() : ownAddress
+        account = remember ? (savedLogin(realmAddress: realm)?.account ?? "") : ""
+        password = ""
+        chosen = true
+        save()
+    }
+
+    func ownAddressEdited() {
+        guard !useChromieCraft else { return }
+        ownAddress = realm
         save()
     }
 
@@ -87,7 +96,7 @@ final class LauncherModel {
 
     func save() {
         do {
-            try saveSettings(settings: Settings(wowPath: wowPath, realmAddress: realm.trimmingCharacters(in: .whitespaces), rememberLogin: remember))
+            try saveSettings(settings: Settings(wowPath: wowPath, realmAddress: realm.trimmingCharacters(in: .whitespaces), ownAddress: ownAddress.trimmingCharacters(in: .whitespaces), rememberLogin: remember))
         } catch { self.error = describe(error) }
     }
 
@@ -116,7 +125,7 @@ final class LauncherModel {
 
     func play() {
         error = nil
-        if remember, !account.isEmpty, !password.isEmpty { try? storeLogin(account: account, password: password) }
+        if remember, !account.isEmpty, !password.isEmpty { try? storeLogin(realmAddress: realm, account: account, password: password) }
         if !remember { clearLogin() }
         save()
         let (path, address, launcher) = (wowPath, realm.trimmingCharacters(in: .whitespaces), self.launcher)

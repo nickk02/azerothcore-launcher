@@ -5,7 +5,10 @@ use std::path::PathBuf;
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Config {
     pub wow_path: String,
+    /// The server to play on. Empty until the player picks one on first run.
     pub realm_address: String,
+    /// The player's own server, kept while they are on ChromieCraft.
+    pub own_address: String,
     pub remember_login: bool,
 }
 
@@ -28,6 +31,7 @@ impl Config {
             match key {
                 "WowPath" => cfg.wow_path = value.trim_end_matches('\r').to_string(),
                 "RealmAddress" => cfg.realm_address = value.trim_end_matches('\r').to_string(),
+                "OwnRealmAddress" => cfg.own_address = value.trim_end_matches('\r').to_string(),
                 "CredentialVaultEnabled" => cfg.remember_login = value.trim_end_matches('\r') == "1",
                 _ => {}
             }
@@ -37,9 +41,10 @@ impl Config {
 
     pub fn serialize(&self) -> String {
         format!(
-            "WowPath={}\nRealmAddress={}\nCredentialVaultEnabled={}\n",
+            "WowPath={}\nRealmAddress={}\nOwnRealmAddress={}\nCredentialVaultEnabled={}\n",
             self.wow_path,
             self.realm_address,
+            self.own_address,
             if self.remember_login { "1" } else { "0" }
         )
     }
@@ -63,7 +68,7 @@ mod tests {
 
     #[test]
     fn round_trip() {
-        let cfg = Config { wow_path: "C:\\WoW\\Wow.exe".into(), realm_address: "logon.example.com:8085".into(), remember_login: true };
+        let cfg = Config { wow_path: "C:\\WoW\\Wow.exe".into(), realm_address: "logon.example.com:8085".into(), own_address: "192.168.1.5".into(), remember_login: true };
         assert_eq!(Config::parse(&cfg.serialize()), cfg);
     }
 

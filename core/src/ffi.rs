@@ -7,6 +7,7 @@ use std::sync::Arc;
 pub struct Settings {
     pub wow_path: String,
     pub realm_address: String,
+    pub own_address: String,
     pub remember_login: bool,
 }
 
@@ -66,13 +67,23 @@ pub fn current_version() -> String {
 #[uniffi::export]
 pub fn load_settings() -> Settings {
     let c = config::Config::load();
-    Settings { wow_path: c.wow_path, realm_address: c.realm_address, remember_login: c.remember_login }
+    Settings { wow_path: c.wow_path, realm_address: c.realm_address, own_address: c.own_address, remember_login: c.remember_login }
 }
 
 #[uniffi::export]
 pub fn save_settings(settings: Settings) -> Result<(), LauncherError> {
-    let c = config::Config { wow_path: settings.wow_path, realm_address: settings.realm_address, remember_login: settings.remember_login };
+    let c = config::Config { wow_path: settings.wow_path, realm_address: settings.realm_address, own_address: settings.own_address, remember_login: settings.remember_login };
     c.save().map_err(|e| LauncherError::from(format!("Failed to save settings: {e}")))
+}
+
+#[uniffi::export]
+pub fn chromiecraft_address() -> String {
+    realm::CHROMIECRAFT.to_string()
+}
+
+#[uniffi::export]
+pub fn local_server_address() -> String {
+    realm::LOCAL_SERVER.to_string()
 }
 
 /// Blocks for up to 5 seconds. Call it off the main thread.
@@ -91,13 +102,13 @@ pub fn is_valid_wow_exe(path: String) -> bool {
 }
 
 #[uniffi::export]
-pub fn store_login(account: String, password: String) -> Result<(), LauncherError> {
-    creds::store(&account, &password).map_err(|e| LauncherError::from(format!("Could not save to the Keychain: {e}")))
+pub fn store_login(realm_address: String, account: String, password: String) -> Result<(), LauncherError> {
+    creds::store(&realm_address, &account, &password).map_err(|e| LauncherError::from(format!("Could not save to the Keychain: {e}")))
 }
 
 #[uniffi::export]
-pub fn saved_login() -> Option<Login> {
-    creds::get().map(|(account, password)| Login { account, password })
+pub fn saved_login(realm_address: String) -> Option<Login> {
+    creds::get(&realm_address).map(|(account, password)| Login { account, password })
 }
 
 #[uniffi::export]
