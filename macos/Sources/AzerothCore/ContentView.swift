@@ -11,7 +11,39 @@ struct ContentView: View {
         @Bindable var model = model
         HStack(spacing: 0) {
             artPanel
-            Form {
+            if model.chosen { form } else { serverQuestion }
+        }
+        .frame(height: 560)
+        .fileImporter(isPresented: $choosing, allowedContentTypes: [UTType(filenameExtension: "exe") ?? .data]) { result in
+            if case .success(let url) = result { model.choose(url) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.refreshWine() }
+        .alert("AzerothCore is up to date", isPresented: $model.upToDateNotice) { Button("OK") {} } message: { Text("Version \(model.version)") }
+        .task(id: model.realm) {
+            try? await Task.sleep(for: .milliseconds(400))
+            if !Task.isCancelled { await model.checkRealm() }
+        }
+    }
+
+    /// First run: ask how the player is going to play.
+    private var serverQuestion: some View {
+        VStack(spacing: 10) {
+            Text("How are you going to play?").font(.title2.bold())
+            Button { model.chooseServer(chromiecraft: true) } label: { Text("ChromieCraft").frame(maxWidth: .infinity) }
+                .buttonStyle(.borderedProminent).controlSize(.large).padding(.top, 12)
+            Text("Their public servers. You need a ChromieCraft account.").font(.callout).foregroundStyle(.secondary)
+            Button { model.chooseServer(chromiecraft: false) } label: { Text("My own server").frame(maxWidth: .infinity) }
+                .controlSize(.large).padding(.top, 12)
+            Text("A server on this computer, or one you have the address for.").font(.callout).foregroundStyle(.secondary)
+        }
+        .multilineTextAlignment(.center)
+        .padding(40)
+        .frame(width: 440)
+    }
+
+    private var form: some View {
+        @Bindable var model = model
+        return Form {
                 if let update = model.update {
                     Section {
                         LabeledContent("Version \(update.latest) is available") {
@@ -19,16 +51,17 @@ struct ContentView: View {
                         }
                     }
                 }
-                Section("Realm") {
-                    Picker("Realm", selection: $model.customRealm) {
-                        Text("azerothcore.net").tag(false)
-                        Text("Custom").tag(true)
+                Section("Server") {
+                    Picker("Play on", selection: Binding(get: { model.useChromieCraft }, set: { model.chooseServer(chromiecraft: $0) })) {
+                        Text("ChromieCraft").tag(true)
+                        Text("My own server").tag(false)
                     }
-                    .onChange(of: model.customRealm) { model.realmMenuChanged() }
-                    if model.customRealm {
-                        TextField("Address", text: $model.realm, prompt: Text("logon.example.com or wss://play.example.com"))
+                    if model.useChromieCraft {
+                        Link("Create a ChromieCraft account", destination: URL(string: "https://www.chromiecraft.com")!)
+                    } else {
+                        TextField("Address", text: $model.realm, prompt: Text("127.0.0.1 or logon.example.com"))
                             .autocorrectionDisabled()
-                            .onChange(of: model.realm) { model.save() }
+                            .onChange(of: model.realm) { model.ownAddressEdited() }
                     }
                     LabeledContent("Status") {
                         Label(model.status.text, systemImage: "circle.fill")
@@ -71,17 +104,6 @@ struct ContentView: View {
             }
             .formStyle(.grouped)
             .frame(width: 440)
-        }
-        .frame(height: 560)
-        .fileImporter(isPresented: $choosing, allowedContentTypes: [UTType(filenameExtension: "exe") ?? .data]) { result in
-            if case .success(let url) = result { model.choose(url) }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.refreshWine() }
-        .alert("AzerothCore is up to date", isPresented: $model.upToDateNotice) { Button("OK") {} } message: { Text("Version \(model.version)") }
-        .task(id: model.realm) {
-            try? await Task.sleep(for: .milliseconds(400))
-            if !Task.isCancelled { await model.checkRealm() }
-        }
     }
 
     private var artPanel: some View {

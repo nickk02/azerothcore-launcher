@@ -1,8 +1,8 @@
 # AzerothCore Launcher
 
 A small launcher for Windows and macOS for World of Warcraft 3.3.5a (Wrath of the Lich King)
-private servers, including any AzerothCore realm. You enter your server's
-address once. The launcher then writes the realmlist, shows whether the realm
+private servers. Play on [ChromieCraft](https://www.chromiecraft.com), or on your
+own AzerothCore server. You pick one on first run. The launcher then writes the realmlist, shows whether the realm
 is online, remembers your account name, and starts the game.
 
 > **The game client is not included.** This project does not download or
@@ -12,8 +12,7 @@ is online, remembers your account name, and starts the game.
 
 - Windows 10 or 11, 64-bit.
 - A 3.3.5a (build 12340) client folder that contains `Wow.exe`.
-- The address of the server you want to play on. Your server's admin gives you
-  this.
+- A ChromieCraft account, or the address of your own server.
 
 ## Install
 
@@ -50,16 +49,16 @@ If no Wine is installed, the window says what to install. The app does not type
 your login into the game. It keeps it in the Keychain if you tick **Remember
 me**.
 
-## Choosing a realm
+## Choosing a server
 
-The **Realm** menu lists `azerothcore.net`, which is the default. Choose **Custom** to type another realm address, for example your own server.
+On first run the launcher asks how you are going to play. You can change it later in the **Server** menu.
 
-## Set your server's realmlist
+- **ChromieCraft.** Uses `logon.chromiecraft.com`. Create your account on their site.
+- **My own server.** Starts at `127.0.0.1`, a server on the same computer. Change it to
+  whatever you would put after `set realmlist`, for example `192.168.1.100`. The launcher
+  checks port 3724 for the status line. If your login port is different, add it as `host:port`.
 
-Choose **Custom** in the **Realm** menu and type the realm address. Use the same text you would put
-after `set realmlist` in `WTF\realmlist.wtf`, for example `logon.example.com`
-or `192.168.1.100`. The launcher checks port 3724 for the status line. If your
-server's login port is different, add it as `host:port`.
+Each choice keeps its own saved login.
 
 Type your account name and password. Tick **Remember me** if you want the
 launcher to keep them in the Windows Credential Manager and type them into the
@@ -75,7 +74,7 @@ for the address you typed.
 
 If the realm's admin hosts it through a Cloudflare Tunnel (no public IP or VPS),
 they give you an address that starts with `wss://`, for example
-`wss://play.example.com`. Type it into **Realm address** like any other. The
+`wss://play.example.com`. Choose **My own server** and type it into the address field. The
 launcher then listens on `127.0.0.1` ports 3724, 8085 and 8086 and carries the game's
 traffic to the realm for you. Nothing else needs installing, and no Cloudflare
 account is needed. Keep those ports free, and do not run a local server on

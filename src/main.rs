@@ -158,17 +158,17 @@ fn field<'t>(text: &'t mut String, hint: &str, password: bool) -> egui::TextEdit
         .desired_width(f32::INFINITY)
 }
 
-/// The project's own realm, offered as a preset in the realm menu.
-const PRESET_REALM: &str = "wss://play.azerothcore.net";
-
 struct App {
     hero: egui::TextureHandle,
     logo: egui::TextureHandle,
     started: Instant,
     wow_path: String,
+    /// The server to play on. Empty until the player picks one on first run.
     realm: String,
-    /// True when the realm menu is on "Custom" and the address is typed by hand.
-    custom_realm: bool,
+    /// The player's own server, kept while they are on ChromieCraft.
+    own_address: String,
+    /// False until the player answers the first-run question.
+    chosen: bool,
     account: String,
     password: String,
     remember: bool,
@@ -193,7 +193,12 @@ impl App {
     fn new(ctx: &egui::Context) -> Self {
         let cfg = Config::load();
         // Only the account name is filled in. The password never goes into a visible control.
-        let account = if cfg.remember_login { creds::get().map(|(a, _)| a).unwrap_or_default() } else { String::new() };
+        let account = if cfg.remember_login { creds::get(&cfg.realm_address).map(|(a, _)| a).unwrap_or_default() } else { String::new() };
+        let own_address = match cfg.realm_address.trim() {
+            own if !own.is_empty() && !realm::is_chromiecraft(own) => own.to_string(),
+            _ if !cfg.own_address.trim().is_empty() => cfg.own_address.clone(),
+            _ => realm::LOCAL_SERVER.to_string(),
+        };
         let (tx, update_rx) = channel();
         std::thread::spawn(move || { let _ = tx.send(update::check()); });
         Self {
@@ -201,8 +206,9 @@ impl App {
             logo: load_texture(ctx, "logo", &art("logo", LOGO), None),
             started: Instant::now(),
             wow_path: cfg.wow_path,
-            custom_realm: !cfg.realm_address.trim().is_empty() && cfg.realm_address.trim() != PRESET_REALM,
-            realm: if cfg.realm_address.trim().is_empty() { PRESET_REALM.to_string() } else { cfg.realm_address },
+            chosen: !cfg.realm_address.trim().is_empty(),
+            realm: cfg.realm_address,
+            own_address,
             account,
             password: String::new(),
             remember: cfg.remember_login,
@@ -224,8 +230,35 @@ impl App {
     }
 
     fn save(&mut self) {
-        let cfg = Config { wow_path: self.wow_path.clone(), realm_address: self.realm.trim().to_string(), remember_login: self.remember };
+        let cfg = Config { wow_path: self.wow_path.clone(), realm_address: self.realm.trim().to_string(), own_address: self.own_address.trim().to_string(), remember_login: self.remember };
         if cfg.save().is_err() { self.error = "Failed to save settings".into(); } else { self.error.clear(); }
+    }
+
+    /// Switches between ChromieCraft and the player's own server, with that server's saved login.
+    fn choose_server(&mut self, chromiecraft: bool) {
+        self.realm = if chromiecraft { realm::CHROMIECRAFT.to_string() } else { self.own_address.clone() };
+        self.account = if self.remember { creds::get(&self.realm).map(|(a, _)| a).unwrap_or_default() } else { String::new() };
+        self.password.clear();
+        self.chosen = true;
+        self.last_edit = Instant::now();
+        self.save();
+    }
+
+    /// First run: ask how the player is going to play.
+    fn server_question(&mut self, ui: &mut egui::Ui, width: f32) {
+        ui.label(RichText::new("How are you going to play?").font(semibold(20.0)).color(GOLD));
+        ui.add_space(20.0);
+        if button(ui, "ChromieCraft", semibold(18.0), egui::vec2(width, 50.0), &PLAY).clicked() {
+            self.choose_server(true);
+        }
+        ui.add_space(6.0);
+        ui.add(egui::Label::new(RichText::new("Their public servers. You need a ChromieCraft account.").size(12.0)).wrap());
+        ui.add_space(20.0);
+        if button(ui, "My own server", semibold(18.0), egui::vec2(width, 50.0), &GHOST).clicked() {
+            self.choose_server(false);
+        }
+        ui.add_space(6.0);
+        ui.add(egui::Label::new(RichText::new("A server on this computer, or one you have the address for.").size(12.0)).wrap());
     }
 
     fn browse(&mut self) {
@@ -243,8 +276,12 @@ impl App {
             self.error = "No WoW install set - use Browse below to point at your Wow.exe".into();
             return;
         }
+        if self.realm.trim().is_empty() {
+            self.error = "Enter your server's address".into();
+            return;
+        }
         if self.remember && !self.account.is_empty() && !self.password.is_empty() {
-            let _ = creds::store(&self.account, &self.password);
+            let _ = creds::store(&self.realm, &self.account, &self.password);
         }
         self.save();
         let cfg_realm = self.realm.trim().to_string();
@@ -263,7 +300,7 @@ impl App {
     fn start_autofill(&mut self) {
         if !cfg!(windows) { return; }
         let login = if !self.password.is_empty() { Some((self.account.clone(), self.password.clone())) }
-            else if self.remember { creds::get() } else { None };
+            else if self.remember { creds::get(&self.realm) } else { None };
         if let Some((account, password)) = login {
             let (tx, rx) = channel();
             std::thread::spawn(move || { let _ = tx.send(autofill::type_login(&account, &password)); });
@@ -427,6 +464,12 @@ impl eframe::App for App {
             let w = col.width();
             let start_y = child.cursor().top();
 
+            if !self.chosen {
+                self.server_question(&mut child, w);
+                self.content_h = child.cursor().top() - start_y;
+                return;
+            }
+
             child.label(RichText::new(&self.realm_status).font(semibold(13.0)).color(TAN));
             child.add_space(14.0);
 
@@ -465,30 +508,26 @@ impl eframe::App for App {
             });
             child.add_space(10.0);
 
-            field_label(&mut child, "REALM");
-            let before = self.custom_realm;
-            egui::ComboBox::from_id_salt("realm_menu")
+            field_label(&mut child, "SERVER");
+            let was = realm::is_chromiecraft(&self.realm);
+            let mut chromiecraft = was;
+            egui::ComboBox::from_id_salt("server_menu")
                 .width(w)
-                .selected_text(if self.custom_realm { "Custom" } else { "azerothcore.net" })
+                .selected_text(if chromiecraft { "ChromieCraft" } else { "My own server" })
                 .show_ui(&mut child, |ui| {
-                    ui.selectable_value(&mut self.custom_realm, false, "azerothcore.net");
-                    ui.selectable_value(&mut self.custom_realm, true, "Custom");
+                    ui.selectable_value(&mut chromiecraft, true, "ChromieCraft");
+                    ui.selectable_value(&mut chromiecraft, false, "My own server");
                 });
-            if self.custom_realm != before {
-                if self.custom_realm {
-                    if self.realm == PRESET_REALM { self.realm.clear(); }
-                } else {
-                    self.realm = PRESET_REALM.to_string();
-                }
+            if chromiecraft != was {
+                self.choose_server(chromiecraft);
+            }
+            child.add_space(8.0);
+            if chromiecraft {
+                child.hyperlink_to("Create a ChromieCraft account", "https://www.chromiecraft.com");
+            } else if child.add(field(&mut self.realm, "e.g. 127.0.0.1 or 192.168.1.100", false)).changed() {
+                self.own_address = self.realm.clone();
                 self.last_edit = Instant::now();
                 self.save();
-            }
-            if self.custom_realm {
-                child.add_space(8.0);
-                if child.add(field(&mut self.realm, "e.g. 192.168.1.100", false)).changed() {
-                    self.last_edit = Instant::now();
-                    self.save();
-                }
             }
             self.content_h = child.cursor().top() - start_y;
         });
