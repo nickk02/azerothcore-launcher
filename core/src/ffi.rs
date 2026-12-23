@@ -28,6 +28,7 @@ pub enum RealmStatus {
 pub struct UpdateStatus {
     pub latest: String,
     pub available: bool,
+    pub checked: bool,
     pub installer_url: Option<String>,
     pub checksum_url: Option<String>,
 }
@@ -120,13 +121,13 @@ pub fn clear_login() {
 #[uniffi::export]
 pub fn check_update() -> UpdateStatus {
     let u = update::check();
-    UpdateStatus { latest: u.latest, available: u.available, installer_url: u.installer_url, checksum_url: u.checksum_url }
+    UpdateStatus { latest: u.latest, available: u.available, checked: u.checked, installer_url: u.installer_url, checksum_url: u.checksum_url }
 }
 
 /// Downloads, verifies the SHA256 and opens the installer. Call it off the main thread.
 #[uniffi::export]
 pub fn install_update(info: UpdateStatus) -> Result<(), LauncherError> {
-    let u = update::UpdateInfo { latest: info.latest, installer_url: info.installer_url, checksum_url: info.checksum_url, available: info.available };
+    let u = update::UpdateInfo { latest: info.latest, installer_url: info.installer_url, checksum_url: info.checksum_url, available: info.available, checked: info.checked };
     update::install(&u).map_err(LauncherError::from)
 }
 
