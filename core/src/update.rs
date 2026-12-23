@@ -20,6 +20,8 @@ pub struct UpdateInfo {
     pub installer_url: Option<String>,
     pub checksum_url: Option<String>,
     pub available: bool,
+    /// False when GitHub could not be reached or its answer could not be read.
+    pub checked: bool,
 }
 
 /// Numeric compare. A missing component is 0. Any non-integer part gives false.
@@ -57,6 +59,7 @@ pub fn from_release(json: &str, current: &str) -> Option<UpdateInfo> {
     let mut info = UpdateInfo {
         installer_url: find(INSTALLER.to_string()),
         checksum_url: find(format!("{INSTALLER}.sha256")),
+        checked: true,
         ..Default::default()
     };
     // Both assets are required, so an update is never installed unverified.
@@ -67,7 +70,11 @@ pub fn from_release(json: &str, current: &str) -> Option<UpdateInfo> {
 
 pub fn check() -> UpdateInfo {
     let body = ureq::get(API).header("User-Agent", "azerothcore-launcher").call().ok().and_then(|mut r| r.body_mut().read_to_string().ok());
-    body.and_then(|b| from_release(&b, CURRENT_VERSION)).unwrap_or_default()
+    from_body(body, CURRENT_VERSION)
+}
+
+fn from_body(body: Option<String>, current: &str) -> UpdateInfo {
+    body.and_then(|b| from_release(&b, current)).unwrap_or_default()
 }
 
 pub fn verify(bytes: &[u8], checksum_file: &str) -> Result<(), String> {
@@ -146,6 +153,14 @@ mod tests {
 
         let partial = format!(r#"{{"tag_name":"v2026.9.1","assets":[{{"name":"{name}","browser_download_url":"u1"}}]}}"#);
         assert!(!from_release(&partial, "2026.8.1").unwrap().available);
+    }
+
+    #[test]
+    fn a_failed_check_is_not_up_to_date() {
+        assert!(!from_body(None, "2026.8.1").checked);
+        assert!(!from_body(Some("rate limited".into()), "2026.8.1").checked);
+        let current = r#"{"tag_name":"v2026.8.1","assets":[]}"#;
+        assert!(from_body(Some(current.into()), "2026.8.1").checked);
     }
 
     #[test]
