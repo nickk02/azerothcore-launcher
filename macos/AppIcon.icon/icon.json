@@ -1,0 +1,12 @@
+{
+  "fill" : { "linear-gradient" : [ "srgb:0.09020,0.22745,0.37647,1.00000", "srgb:0.02353,0.05098,0.11765,1.00000" ] },
+  "groups" : [
+    {
+      "layers" : [ { "image-name" : "w.png", "name" : "w", "glass" : false } ],
+      "shadow" : { "kind" : "none", "opacity" : 0 },
+      "specular" : false,
+      "translucency" : { "enabled" : false, "value" : 0 }
+    }
+  ],
+  "supported-platforms" : { "squares" : [ "macOS" ] }
+}

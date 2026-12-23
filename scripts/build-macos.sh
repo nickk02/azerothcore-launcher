@@ -51,7 +51,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleDisplayName</key><string>AzerothCore</string>
   <key>CFBundleIdentifier</key><string>com.nickk02.azerothcore</string>
   <key>CFBundleExecutable</key><string>AzerothCore</string>
-  <key>CFBundleIconFile</key><string>icon</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundleIconName</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${VERSION}</string>
   <key>CFBundleVersion</key><string>${VERSION}</string>
@@ -61,18 +62,19 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 </dict></plist>
 PLIST
 
-ICONSET="dist/icon.iconset"
-mkdir -p "$ICONSET"
-for size in 16 32 128 256 512; do
-  sips -z $size $size assets/icon.png --out "$ICONSET/icon_${size}x${size}.png" >/dev/null
-  sips -z $((size*2)) $((size*2)) assets/icon.png --out "$ICONSET/icon_${size}x${size}@2x.png" >/dev/null
-done
-iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/icon.icns"
-rm -rf "$ICONSET"
+# macOS 26 reads the layered icon from Assets.car. actool also writes the .icns
+# that older releases use.
+xcrun actool "$MAC/AppIcon.icon" --compile "$APP/Contents/Resources" --app-icon AppIcon \
+  --output-partial-info-plist dist/icon.plist --platform macosx \
+  --minimum-deployment-target "$MACOSX_DEPLOYMENT_TARGET" --target-device mac >/dev/null
+rm dist/icon.plist
 
 # Ad-hoc signature so the app runs on Apple silicon. Not notarized.
 codesign --force --deep --sign - "$APP"
 
-hdiutil create -volname AzerothCore -srcfolder "$APP" -ov -format UDZO dist/AzerothCore.dmg >/dev/null
+# dmgbuild writes the window layout itself, so no Finder scripting is needed in CI.
+python3 -m venv "$MAC/build/venv"
+"$MAC/build/venv/bin/pip" install -q --require-hashes --only-binary :all: -r "$MAC/dmg/requirements.txt"
+"$MAC/build/venv/bin/dmgbuild" -s "$MAC/dmg/settings.py" -D app="$APP" AzerothCore dist/AzerothCore.dmg
 (cd dist && shasum -a 256 AzerothCore.dmg > AzerothCore.dmg.sha256)
 echo "Built dist/AzerothCore.dmg ($VERSION)"
