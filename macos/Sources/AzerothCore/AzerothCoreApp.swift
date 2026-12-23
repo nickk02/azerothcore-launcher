@@ -12,6 +12,7 @@ struct AzerothCoreApp: App {
                 .environment(model)
                 .task { model.start() }
         }
+        .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
         .commands {
             CommandGroup(replacing: .newItem) {
