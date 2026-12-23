@@ -74,7 +74,7 @@ codesign --force --deep --sign - "$APP"
 
 # dmgbuild writes the window layout itself, so no Finder scripting is needed in CI.
 python3 -m venv "$MAC/build/venv"
-"$MAC/build/venv/bin/pip" install -q dmgbuild==2.0.0
+"$MAC/build/venv/bin/pip" install -q --require-hashes --only-binary :all: -r "$MAC/dmg/requirements.txt"
 "$MAC/build/venv/bin/dmgbuild" -s "$MAC/dmg/settings.py" -D app="$APP" AzerothCore dist/AzerothCore.dmg
 (cd dist && shasum -a 256 AzerothCore.dmg > AzerothCore.dmg.sha256)
 echo "Built dist/AzerothCore.dmg ($VERSION)"
