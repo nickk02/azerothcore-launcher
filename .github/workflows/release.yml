@@ -10,16 +10,19 @@ on:
         description: 'Existing tag to build and attach to'
         required: true
 
+# The build jobs run third-party code, so their token is read-only and is not
+# left in the checkout. Only the publish job can write to the release.
 permissions:
-  contents: write   # needed to upload the assets onto the release
+  contents: read
 
 jobs:
-  release:
+  build-windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.inputs.tag || github.ref }}
+          persist-credentials: false
 
       # Resolved before the build because the exe is stamped with it. The
       # launcher compares it against the latest release to decide on updates.
@@ -69,21 +72,22 @@ jobs:
           $hash = (Get-FileHash installer\dist\AzerothCoreSetup.exe -Algorithm SHA256).Hash
           "$hash  AzerothCoreSetup.exe" | Set-Content installer\dist\AzerothCoreSetup.exe.sha256
 
-      - name: Attach to the release
-        uses: softprops/action-gh-release@v3
+      - uses: actions/upload-artifact@v7
         with:
-          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
-          files: |
+          name: windows
+          path: |
             installer/dist/AzerothCoreSetup.exe
             installer/dist/AzerothCoreSetup.exe.sha256
-          fail_on_unmatched_files: true
+          if-no-files-found: error
+          retention-days: 14
 
-  release-macos:
+  build-macos:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.inputs.tag || github.ref }}
+          persist-credentials: false
 
       - name: Resolve version from tag
         id: version
@@ -102,21 +106,22 @@ jobs:
       - name: Build app and DMG
         run: scripts/build-macos.sh ${{ steps.version.outputs.version }}
 
-      - name: Attach to the release
-        uses: softprops/action-gh-release@v3
+      - uses: actions/upload-artifact@v7
         with:
-          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
-          files: |
+          name: macos
+          path: |
             dist/AzerothCore.dmg
             dist/AzerothCore.dmg.sha256
-          fail_on_unmatched_files: true
+          if-no-files-found: error
+          retention-days: 14
 
-  release-gateway:
+  build-gateway:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.inputs.tag || github.ref }}
+          persist-credentials: false
 
       - name: Test
         run: cargo test --workspace --release
@@ -127,11 +132,46 @@ jobs:
           cp target/release/azerothcore-gateway azerothcore-gateway-linux-x86_64
           sha256sum azerothcore-gateway-linux-x86_64 > azerothcore-gateway-linux-x86_64.sha256
 
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gateway
+          path: |
+            azerothcore-gateway-linux-x86_64
+            azerothcore-gateway-linux-x86_64.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+  # One leg per platform, so a failed build does not hold back the others.
+  publish:
+    needs: [build-windows, build-macos, build-gateway]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - artifact: windows
+            files: |
+              AzerothCoreSetup.exe
+              AzerothCoreSetup.exe.sha256
+          - artifact: macos
+            files: |
+              AzerothCore.dmg
+              AzerothCore.dmg.sha256
+          - artifact: gateway
+            files: |
+              azerothcore-gateway-linux-x86_64
+              azerothcore-gateway-linux-x86_64.sha256
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ matrix.artifact }}
+
       - name: Attach to the release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ github.event.inputs.tag || github.ref_name }}
-          files: |
-            azerothcore-gateway-linux-x86_64
-            azerothcore-gateway-linux-x86_64.sha256
+          files: ${{ matrix.files }}
           fail_on_unmatched_files: true
