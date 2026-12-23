@@ -19,6 +19,7 @@ struct ContentView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.refreshWine() }
         .alert("AzerothCore is up to date", isPresented: $model.upToDateNotice) { Button("OK") {} } message: { Text("Version \(model.version)") }
+        .alert("The update check failed", isPresented: $model.checkFailedNotice) { Button("OK") {} } message: { Text("GitHub did not answer. Check your connection, then try again.") }
         .task(id: model.realm) {
             try? await Task.sleep(for: .milliseconds(400))
             if !Task.isCancelled { await model.checkRealm() }

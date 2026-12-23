@@ -42,6 +42,7 @@ final class LauncherModel {
     var update: UpdateStatus?
     var installing = false
     var upToDateNotice = false
+    var checkFailedNotice = false
 
     @ObservationIgnored private let launcher = Launcher()
 
@@ -143,7 +144,8 @@ final class LauncherModel {
     func checkForUpdate(manual: Bool) async {
         let info = await Task.detached { checkUpdate() }.value
         update = info.available ? info : nil
-        if manual && !info.available { upToDateNotice = true }
+        guard manual, !info.available else { return }
+        if info.checked { upToDateNotice = true } else { checkFailedNotice = true }
     }
 
     func installUpdate() {
