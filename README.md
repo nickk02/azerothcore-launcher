@@ -203,6 +203,8 @@ them once more.
 
 `assets/` holds the Wrath of the Lich King art (hero, wordmark, icon). It
 is compiled into the executable. Players can replace it with their own files.
+The macOS app and disk image use a separate icon, in `macos/AppIcon.icon/`. The
+disk image layout is in `macos/dmg/`.
 
 ## Continuous integration
 
