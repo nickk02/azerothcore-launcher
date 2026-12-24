@@ -506,6 +506,14 @@ impl eframe::App for App {
                     self.browse();
                 }
             });
+            if self.wow_path.trim().is_empty() {
+                child.add_space(8.0);
+                if button(&mut child, "Get the game from ChromieCraft", FontId::proportional(14.0), egui::vec2(w, 36.0), &GHOST).clicked() {
+                    child.ctx().open_url(egui::OpenUrl::new_tab("https://chromiecraft.com/en/downloads/"));
+                }
+                child.add_space(6.0);
+                child.add(egui::Label::new(RichText::new("Unzip the download, then use Browse to choose its Wow.exe.").size(12.0)).wrap());
+            }
             child.add_space(10.0);
 
             field_label(&mut child, "SERVER");

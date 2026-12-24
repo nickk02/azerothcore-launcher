@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 
 struct ContentView: View {
     @Environment(LauncherModel.self) private var model
+    @Environment(\.openURL) private var openURL
     @Binding var choosing: Bool
     private let hero = Art.image("hero", maxPixel: 1600)
     private let logo = Art.image("logo", maxPixel: 600)
@@ -118,6 +119,11 @@ struct ContentView: View {
                         .lineLimit(1).truncationMode(.head)
                     Button(model.wowPath.isEmpty ? "Browse…" : "Change") { choosing = true }
                         .buttonStyle(WowButton(size: 12)).fixedSize()
+                }
+                if model.wowPath.isEmpty {
+                    Button("Get the game from ChromieCraft") { openURL(URL(string: "https://chromiecraft.com/en/downloads/")!) }
+                        .buttonStyle(WowButton(size: 12, lit: false)).fixedSize()
+                    caption("Unzip the download, then choose its Wow.exe.")
                 }
                 if model.wine.engine == nil {
                     Text(model.wine.help).font(.caption).foregroundStyle(.orange)
