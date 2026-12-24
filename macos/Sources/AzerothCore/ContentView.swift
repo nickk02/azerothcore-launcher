@@ -110,8 +110,10 @@ struct ContentView: View {
                 HStack(spacing: 8) { ProgressView().controlSize(.small); caption(busy) }
             }
             if let error = model.error {
-                ScrollView { Text(error).font(.callout).foregroundStyle(Color(red: 1, green: 0.5, blue: 0.45)).textSelection(.enabled) }
-                    .frame(maxHeight: 60)
+                // Takes its own height, so the logo gives up room rather than the message.
+                Text(error).font(.callout).foregroundStyle(Color(red: 1, green: 0.5, blue: 0.45))
+                    .shadow(color: .black, radius: 2).textSelection(.enabled)
+                    .lineLimit(4).fixedSize(horizontal: false, vertical: true).help(error)
             }
             VStack(spacing: 8) {
                 HStack(spacing: 8) {
