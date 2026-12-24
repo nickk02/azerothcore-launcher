@@ -8,7 +8,6 @@ name = os.path.basename(app)
 format = "UDZO"
 files = [app]
 symlinks = {"Applications": "/Applications"}
-hide_extensions = [name]
 icon = os.path.join(app, "Contents/Resources/AppIcon.icns")
 
 background = "macos/dmg/background.png"
